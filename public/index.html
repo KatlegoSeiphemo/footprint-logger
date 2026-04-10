@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EcoTrace — Carbon Footprint Logger</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0a0f0a;
+      --surface: #111711;
+      --surface2: #182018;
+      --border: #2a3a2a;
+      --accent: #5dde76;
+      --accent2: #a3f5b3;
+      --warn: #f5c542;
+      --danger: #f07070;
+      --text: #e8f5e9;
+      --muted: #6b8f6b;
+      --transport: #60b4ff;
+      --food: #f5a742;
+      --energy: #c084f5;
+      --shopping: #f56070;
+      --waste: #a0a0a0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+    h1,h2,h3 { font-family: 'Syne', sans-serif; }
+
+    /* ─── AUTH SCREEN ─── */
+    #auth-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(ellipse 80% 60% at 50% -10%, #1a3d1a 0%, var(--bg) 60%);
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 40px;
+    }
+    .auth-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 32px;
+    }
+    .auth-logo .leaf { font-size: 32px; }
+    .auth-logo span { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; color: var(--accent); }
+    .auth-tabs { display: flex; gap: 4px; margin-bottom: 28px; background: var(--surface2); padding: 4px; border-radius: 10px; }
+    .auth-tab {
+      flex: 1; padding: 8px; text-align: center; cursor: pointer;
+      border-radius: 8px; font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 600;
+      color: var(--muted); transition: all .2s;
+    }
+    .auth-tab.active { background: var(--accent); color: #0a0f0a; }
+    label { display: block; font-size: 12px; font-weight: 500; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .06em; }
+    input[type=text], input[type=email], input[type=password], input[type=number], select, textarea {
+      width: 100%; background: var(--surface2); border: 1px solid var(--border);
+      color: var(--text); padding: 10px 14px; border-radius: 10px; font-size: 14px;
+      font-family: 'DM Sans', sans-serif; outline: none; transition: border-color .2s;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    .form-group { margin-bottom: 18px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 11px 22px; border-radius: 10px; border: none; cursor: pointer;
+      font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 600; transition: all .2s;
+    }
+    .btn-primary { background: var(--accent); color: #0a0f0a; }
+    .btn-primary:hover { background: var(--accent2); }
+    .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-danger { background: transparent; border: 1px solid var(--danger); color: var(--danger); }
+    .btn-danger:hover { background: var(--danger); color: #fff; }
+    .btn-full { width: 100%; }
+    .error-msg { color: var(--danger); font-size: 13px; margin-top: 12px; }
+
+    /* ─── APP LAYOUT ─── */
+    #app { display: none; min-height: 100vh; }
+    .app-wrapper { display: flex; min-height: 100vh; }
+
+    /* ─── SIDEBAR ─── */
+    .sidebar {
+      width: 240px; background: var(--surface); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; padding: 24px 16px; position: fixed;
+      top: 0; left: 0; height: 100vh; z-index: 100;
+    }
+    .sidebar-logo { display: flex; align-items: center; gap: 10px; padding: 8px 12px; margin-bottom: 32px; }
+    .sidebar-logo .leaf { font-size: 24px; }
+    .sidebar-logo span { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 800; color: var(--accent); }
+    .nav-section { margin-bottom: 28px; }
+    .nav-label { font-size: 10px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; padding: 0 12px; margin-bottom: 8px; }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+      border-radius: 10px; cursor: pointer; color: var(--muted); font-size: 14px;
+      font-weight: 500; transition: all .2s; margin-bottom: 4px;
+    }
+    .nav-item:hover { background: var(--surface2); color: var(--text); }
+    .nav-item.active { background: rgba(93,222,118,.12); color: var(--accent); }
+    .nav-item .icon { font-size: 17px; width: 20px; text-align: center; }
+    .sidebar-footer { margin-top: auto; padding: 12px; border-top: 1px solid var(--border); }
+    .user-info { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .avatar { width: 36px; height: 36px; background: linear-gradient(135deg, var(--accent), #28a745); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'Syne', sans-serif; font-weight: 700; color: #0a0f0a; font-size: 14px; }
+    .user-name { font-size: 13px; font-weight: 600; }
+    .user-email { font-size: 11px; color: var(--muted); }
+
+    /* ─── MAIN CONTENT ─── */
+    .main { margin-left: 240px; flex: 1; padding: 32px; max-width: calc(100vw - 240px); }
+    .page { display: none; }
+    .page.active { display: block; }
+    .page-header { margin-bottom: 28px; }
+    .page-header h2 { font-size: 26px; font-weight: 800; }
+    .page-header p { color: var(--muted); font-size: 14px; margin-top: 4px; }
+
+    /* ─── CARDS ─── */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; }
+    .card-sm { padding: 18px 20px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+
+    /* ─── STAT CARDS ─── */
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+    .stat-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 8px; }
+    .stat-value { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; color: var(--text); line-height: 1; }
+    .stat-unit { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .stat-badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; margin-top: 8px; }
+    .badge-green { background: rgba(93,222,118,.15); color: var(--accent); }
+    .badge-warn { background: rgba(245,197,66,.15); color: var(--warn); }
+    .badge-danger { background: rgba(240,112,112,.15); color: var(--danger); }
+
+    /* ─── LOG FORM ─── */
+    .activity-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+    .preset-chip {
+      padding: 6px 14px; border-radius: 20px; border: 1px solid var(--border);
+      font-size: 12px; font-weight: 500; cursor: pointer; transition: all .2s;
+      color: var(--muted);
+    }
+    .preset-chip:hover { border-color: var(--accent); color: var(--accent); background: rgba(93,222,118,.08); }
+    .preset-chip.cat-transport { --chip-color: var(--transport); }
+    .preset-chip.cat-food { --chip-color: var(--food); }
+    .preset-chip.cat-energy { --chip-color: var(--energy); }
+    .preset-chip.cat-shopping { --chip-color: var(--shopping); }
+    .preset-chip.cat-waste { --chip-color: var(--waste); }
+    .preset-chip:hover { border-color: var(--chip-color); color: var(--chip-color); }
+
+    /* ─── FILTER BAR ─── */
+    .filter-bar { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+    .filter-btn {
+      padding: 6px 16px; border-radius: 20px; border: 1px solid var(--border);
+      font-size: 12px; font-weight: 600; cursor: pointer; background: transparent;
+      color: var(--muted); font-family: 'Syne', sans-serif; transition: all .2s;
+    }
+    .filter-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .filter-btn.active { background: var(--accent); color: #0a0f0a; border-color: var(--accent); }
+
+    /* ─── ACTIVITY LIST ─── */
+    .activity-list { display: flex; flex-direction: column; gap: 10px; }
+    .activity-item {
+      display: flex; align-items: center; gap: 14px;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 16px; transition: border-color .2s;
+    }
+    .activity-item:hover { border-color: var(--border); }
+    .cat-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .activity-info { flex: 1; min-width: 0; }
+    .activity-name { font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .activity-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .activity-co2 { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 15px; white-space: nowrap; }
+    .delete-btn { background: none; border: none; cursor: pointer; color: var(--muted); font-size: 16px; transition: color .2s; padding: 4px; }
+    .delete-btn:hover { color: var(--danger); }
+
+    /* ─── PROGRESS BAR ─── */
+    .progress-bar { background: var(--surface2); border-radius: 20px; height: 8px; overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 20px; transition: width .6s ease; }
+
+    /* ─── TIPS ─── */
+    .tip-card {
+      background: linear-gradient(135deg, rgba(93,222,118,.08), rgba(40,167,69,.04));
+      border: 1px solid rgba(93,222,118,.2); border-radius: 14px; padding: 18px 20px;
+      display: flex; gap: 14px; align-items: flex-start;
+    }
+    .tip-icon { font-size: 24px; flex-shrink: 0; margin-top: 2px; }
+    .tip-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px; color: var(--accent); margin-bottom: 4px; }
+    .tip-text { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+    /* ─── CHART CONTAINER ─── */
+    .chart-wrapper { position: relative; height: 240px; }
+    .chart-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px; margin-bottom: 16px; color: var(--text); }
+
+    /* ─── STREAK ─── */
+    .streak-display { display: flex; align-items: center; gap: 14px; }
+    .streak-flame { font-size: 36px; }
+    .streak-count { font-family: 'Syne', sans-serif; font-size: 40px; font-weight: 800; color: var(--warn); line-height: 1; }
+    .streak-label { font-size: 12px; color: var(--muted); }
+
+    /* ─── COMPARISON BAR ─── */
+    .compare-bar { display: flex; flex-direction: column; gap: 10px; }
+    .compare-row { display: flex; align-items: center; gap: 12px; }
+    .compare-label { font-size: 12px; width: 80px; flex-shrink: 0; color: var(--muted); }
+    .compare-track { flex: 1; background: var(--surface2); border-radius: 20px; height: 12px; overflow: hidden; }
+    .compare-fill { height: 100%; border-radius: 20px; }
+    .compare-value { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; width: 60px; text-align: right; }
+
+    /* ─── CATEGORY COLORS ─── */
+    .col-transport { color: var(--transport); }
+    .col-food { color: var(--food); }
+    .col-energy { color: var(--energy); }
+    .col-shopping { color: var(--shopping); }
+    .col-waste { color: var(--waste); }
+    .bg-transport { background: var(--transport); }
+    .bg-food { background: var(--food); }
+    .bg-energy { background: var(--energy); }
+    .bg-shopping { background: var(--shopping); }
+    .bg-waste { background: var(--waste); }
+
+    /* ─── MISC ─── */
+    .section-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 16px; margin-bottom: 16px; }
+    .divider { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+    .empty-state { text-align: center; padding: 40px 20px; color: var(--muted); }
+    .empty-state .emoji { font-size: 40px; margin-bottom: 12px; }
+    .empty-state p { font-size: 14px; }
+    .running-total {
+      display: flex; align-items: center; justify-content: space-between;
+      background: rgba(93,222,118,.08); border: 1px solid rgba(93,222,118,.2);
+      border-radius: 12px; padding: 14px 18px; margin-bottom: 20px;
+    }
+    .running-total-label { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .running-total-value { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; color: var(--accent); }
+    .toast {
+      position: fixed; bottom: 30px; right: 30px; background: var(--surface);
+      border: 1px solid var(--accent); border-radius: 12px; padding: 14px 20px;
+      font-size: 14px; color: var(--accent); z-index: 9999;
+      transform: translateY(100px); opacity: 0; transition: all .3s;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    @media (max-width: 900px) {
+      .sidebar { display: none; }
+      .main { margin-left: 0; max-width: 100vw; padding: 20px; }
+      .grid-4 { grid-template-columns: 1fr 1fr; }
+      .grid-3 { grid-template-columns: 1fr; }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════ AUTH SCREEN ═══════════════════════ -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <span class="leaf">🌿</span>
+      <span>EcoTrace</span>
+    </div>
+    <div class="auth-tabs">
+      <div class="auth-tab active" onclick="switchTab('login')">Sign In</div>
+      <div class="auth-tab" onclick="switchTab('register')">Register</div>
+    </div>
+
+    <!-- LOGIN FORM -->
+    <div id="login-form">
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="login-email" placeholder="you@example.com" />
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="login-password" placeholder="••••••••" />
+      </div>
+      <div id="login-error" class="error-msg"></div>
+      <button class="btn btn-primary btn-full" style="margin-top:8px" onclick="handleLogin()">Sign In</button>
+      <p style="text-align:center;margin-top:16px;font-size:12px;color:var(--muted)">
+        Demo: use any email &amp; password to try locally with localStorage.
+      </p>
+    </div>
+
+    <!-- REGISTER FORM -->
+    <div id="register-form" style="display:none">
+      <div class="form-group">
+        <label>Username</label>
+        <input type="text" id="reg-username" placeholder="greenwarrior42" />
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="reg-email" placeholder="you@example.com" />
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="reg-password" placeholder="At least 6 characters" />
+      </div>
+      <div id="register-error" class="error-msg"></div>
+      <button class="btn btn-primary btn-full" style="margin-top:8px" onclick="handleRegister()">Create Account</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ MAIN APP ═══════════════════════ -->
+<div id="app">
+  <div class="app-wrapper">
+    <!-- SIDEBAR -->
+    <nav class="sidebar">
+      <div class="sidebar-logo"><span class="leaf">🌿</span><span>EcoTrace</span></div>
+      <div class="nav-section">
+        <div class="nav-label">Menu</div>
+        <div class="nav-item active" onclick="showPage('dashboard')"><span class="icon">📊</span> Dashboard</div>
+        <div class="nav-item" onclick="showPage('log')"><span class="icon">➕</span> Log Activity</div>
+        <div class="nav-item" onclick="showPage('history')"><span class="icon">📋</span> History</div>
+        <div class="nav-item" onclick="showPage('insights')"><span class="icon">💡</span> Insights</div>
+      </div>
+      <div class="sidebar-footer">
+        <div class="user-info">
+          <div class="avatar" id="sidebar-avatar">?</div>
+          <div>
+            <div class="user-name" id="sidebar-name">—</div>
+            <div class="user-email" id="sidebar-email">—</div>
+          </div>
+        </div>
+        <button class="btn btn-ghost btn-full" onclick="logout()">Sign Out</button>
+      </div>
+    </nav>
+
+    <!-- MAIN CONTENT -->
+    <main class="main">
+
+      <!-- ── DASHBOARD PAGE ── -->
+      <div id="page-dashboard" class="page active">
+        <div class="page-header">
+          <h2>Dashboard</h2>
+          <p>Your weekly carbon overview at a glance.</p>
+        </div>
+        <div class="grid-4" style="margin-bottom:20px">
+          <div class="stat-card">
+            <div class="stat-label">This Week</div>
+            <div class="stat-value" id="dash-weekly">—</div>
+            <div class="stat-unit">kg CO₂</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">This Month</div>
+            <div class="stat-value" id="dash-monthly">—</div>
+            <div class="stat-unit">kg CO₂</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">All Time</div>
+            <div class="stat-value" id="dash-alltime">—</div>
+            <div class="stat-unit">kg CO₂</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Streak</div>
+            <div class="streak-display">
+              <span class="streak-flame">🔥</span>
+              <div>
+                <div class="streak-count" id="dash-streak">0</div>
+                <div class="streak-label">days logged</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Goal progress -->
+        <div class="card" style="margin-bottom:20px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+            <div class="section-title" style="margin:0">Weekly Goal Progress</div>
+            <span id="dash-goal-label" class="stat-badge badge-green">0 / 0 kg</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" id="dash-goal-bar" style="width:0%;background:var(--accent)"></div>
+          </div>
+          <p style="font-size:12px;color:var(--muted);margin-top:8px" id="dash-goal-tip">Set a weekly emission goal to track your progress.</p>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:20px">
+          <!-- Daily chart -->
+          <div class="card">
+            <div class="chart-title">Daily Emissions — Past 7 Days</div>
+            <div class="chart-wrapper"><canvas id="chart-daily"></canvas></div>
+          </div>
+          <!-- Category breakdown -->
+          <div class="card">
+            <div class="chart-title">By Category This Week</div>
+            <div class="chart-wrapper"><canvas id="chart-category"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Community comparison -->
+        <div class="card" style="margin-bottom:20px">
+          <div class="section-title">Community Comparison</div>
+          <div class="compare-bar" id="community-compare">
+            <div class="compare-row">
+              <span class="compare-label">You</span>
+              <div class="compare-track"><div class="compare-fill" id="cmp-you" style="background:var(--accent);width:0%"></div></div>
+              <span class="compare-value col-accent" id="cmp-you-val">—</span>
+            </div>
+            <div class="compare-row">
+              <span class="compare-label">Community</span>
+              <div class="compare-track"><div class="compare-fill" id="cmp-avg" style="background:var(--muted);width:0%"></div></div>
+              <span class="compare-value" id="cmp-avg-val" style="color:var(--muted)">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Top emitters -->
+        <div class="card">
+          <div class="section-title">Top Emission Sources This Week</div>
+          <div id="top-emitters" class="activity-list"></div>
+        </div>
+      </div>
+
+      <!-- ── LOG ACTIVITY PAGE ── -->
+      <div id="page-log" class="page">
+        <div class="page-header">
+          <h2>Log Activity</h2>
+          <p>Record your daily activities and track their emissions.</p>
+        </div>
+
+        <div class="running-total">
+          <div>
+            <div class="running-total-label">Session Running Total</div>
+            <div class="running-total-value" id="running-total">0.0 kg CO₂</div>
+          </div>
+          <span style="font-size:32px">🌍</span>
+        </div>
+
+        <div class="grid-2">
+          <!-- Quick presets -->
+          <div class="card">
+            <div class="section-title">Quick Add</div>
+            <div style="margin-bottom:12px">
+              <div class="filter-bar" id="preset-filters">
+                <button class="filter-btn active" onclick="filterPresets('all',this)">All</button>
+                <button class="filter-btn" onclick="filterPresets('transport',this)">🚗 Transport</button>
+                <button class="filter-btn" onclick="filterPresets('food',this)">🍖 Food</button>
+                <button class="filter-btn" onclick="filterPresets('energy',this)">⚡ Energy</button>
+                <button class="filter-btn" onclick="filterPresets('shopping',this)">🛍️ Shopping</button>
+                <button class="filter-btn" onclick="filterPresets('waste',this)">🗑️ Waste</button>
+              </div>
+            </div>
+            <div class="activity-presets" id="presets-container"></div>
+          </div>
+
+          <!-- Custom form -->
+          <div class="card">
+            <div class="section-title">Custom Entry</div>
+            <div class="form-group">
+              <label>Activity Name</label>
+              <input type="text" id="act-name" placeholder="e.g. Drive to work" />
+            </div>
+            <div class="form-group">
+              <label>Category</label>
+              <select id="act-category">
+                <option value="transport">🚗 Transport</option>
+                <option value="food">🍖 Food</option>
+                <option value="energy">⚡ Energy</option>
+                <option value="shopping">🛍️ Shopping</option>
+                <option value="waste">🗑️ Waste</option>
+              </select>
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label>CO₂ per unit (kg)</label>
+                <input type="number" id="act-co2" min="0" step="0.01" placeholder="2.5" />
+              </div>
+              <div class="form-group">
+                <label>Quantity</label>
+                <input type="number" id="act-qty" min="0.1" step="0.1" value="1" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Notes (optional)</label>
+              <textarea id="act-notes" rows="2" style="resize:none" placeholder="Any details..."></textarea>
+            </div>
+            <div id="log-error" class="error-msg" style="margin-bottom:10px"></div>
+            <button class="btn btn-primary btn-full" onclick="logActivity()">Log Activity</button>
+          </div>
+        </div>
+
+        <!-- Today's log -->
+        <div class="card" style="margin-top:20px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+            <div class="section-title" style="margin:0">Today's Log</div>
+            <span id="today-count" class="stat-badge badge-green">0 activities</span>
+          </div>
+          <div id="today-activities" class="activity-list">
+            <div class="empty-state"><div class="emoji">📝</div><p>No activities logged today. Start above!</p></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── HISTORY PAGE ── -->
+      <div id="page-history" class="page">
+        <div class="page-header">
+          <h2>Activity History</h2>
+          <p>Browse and filter all your logged activities.</p>
+        </div>
+        <div class="card">
+          <div class="filter-bar" id="history-filters">
+            <button class="filter-btn active" onclick="filterHistory('all',this)">All</button>
+            <button class="filter-btn" onclick="filterHistory('transport',this)">🚗 Transport</button>
+            <button class="filter-btn" onclick="filterHistory('food',this)">🍖 Food</button>
+            <button class="filter-btn" onclick="filterHistory('energy',this)">⚡ Energy</button>
+            <button class="filter-btn" onclick="filterHistory('shopping',this)">🛍️ Shopping</button>
+            <button class="filter-btn" onclick="filterHistory('waste',this)">🗑️ Waste</button>
+          </div>
+          <div id="history-list" class="activity-list">
+            <div class="empty-state"><div class="emoji">📋</div><p>No activities yet.</p></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── INSIGHTS PAGE ── -->
+      <div id="page-insights" class="page">
+        <div class="page-header">
+          <h2>Insights & Tips</h2>
+          <p>Personalised analysis and reduction recommendations.</p>
+        </div>
+
+        <!-- Highest emitters -->
+        <div class="card" style="margin-bottom:20px">
+          <div class="section-title">Your Biggest Emission Categories</div>
+          <div id="insights-categories" class="activity-list"></div>
+        </div>
+
+        <!-- Personalised tips -->
+        <div class="card" style="margin-bottom:20px">
+          <div class="section-title">Personalised Tips</div>
+          <div id="insights-tips" style="display:flex;flex-direction:column;gap:12px"></div>
+        </div>
+
+        <!-- Weekly goal setting -->
+        <div class="card">
+          <div class="section-title">Weekly Reduction Goal</div>
+          <p style="font-size:13px;color:var(--muted);margin-bottom:16px">Set a target for maximum weekly CO₂ emissions (kg). The global sustainable target is ~23 kg/week per person.</p>
+          <div style="display:flex;gap:12px;align-items:flex-end">
+            <div class="form-group" style="flex:1;margin:0">
+              <label>Weekly Goal (kg CO₂)</label>
+              <input type="number" id="goal-input" min="1" step="1" placeholder="e.g. 50" />
+            </div>
+            <button class="btn btn-primary" onclick="saveGoal()">Save Goal</button>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════
+//  CONFIGURATION & STATE
+// ═══════════════════════════════════════════
+const API_BASE = '/api'; // Change to your backend URL in production
+
+const PRESETS = [
+  { name: 'Car (petrol, 10km)', category: 'transport', co2: 2.3 },
+  { name: 'Bus ride', category: 'transport', co2: 0.89 },
+  { name: 'Flight (1 hr)', category: 'transport', co2: 90 },
+  { name: 'Motorbike (10km)', category: 'transport', co2: 1.4 },
+  { name: 'Train (50km)', category: 'transport', co2: 1.5 },
+  { name: 'Beef meal', category: 'food', co2: 6.6 },
+  { name: 'Chicken meal', category: 'food', co2: 1.5 },
+  { name: 'Vegan meal', category: 'food', co2: 0.5 },
+  { name: 'Dairy milk (1L)', category: 'food', co2: 3.2 },
+  { name: 'Coffee (1 cup)', category: 'food', co2: 0.21 },
+  { name: 'Electricity (1 kWh)', category: 'energy', co2: 0.5 },
+  { name: 'Gas heating (1 hr)', category: 'energy', co2: 2.0 },
+  { name: 'Air conditioner (1 hr)', category: 'energy', co2: 0.8 },
+  { name: 'New clothing item', category: 'shopping', co2: 10 },
+  { name: 'Smartphone purchase', category: 'shopping', co2: 70 },
+  { name: 'Plastic bag', category: 'waste', co2: 0.1 },
+  { name: 'General waste (1 bag)', category: 'waste', co2: 3.5 },
+];
+
+const TIPS = {
+  transport: [
+    { icon: '🚌', title: 'Switch to Public Transport', text: 'Taking the bus or train just 3 days a week can cut your transport emissions by up to 40%.' },
+    { icon: '🚲', title: 'Cycle Short Distances', text: 'Trips under 5km are perfect cycling distance. Zero emissions, great exercise!' },
+    { icon: '🛞', title: 'Carpool to Work', text: 'Sharing your ride with just one colleague halves your per-trip emissions.' },
+  ],
+  food: [
+    { icon: '🥦', title: 'Try Meatless Mondays', text: 'Skipping meat one day a week saves approximately 348 kg of CO₂ per year.' },
+    { icon: '🛒', title: 'Buy Local Produce', text: 'Locally sourced food requires significantly less transport — reducing food miles.' },
+    { icon: '🌿', title: 'Reduce Dairy Intake', text: 'Dairy products account for nearly 20% of food-related emissions. Try plant-based alternatives.' },
+  ],
+  energy: [
+    { icon: '💡', title: 'Switch to LED Bulbs', text: 'LED bulbs use 75% less energy than incandescent bulbs and last 25x longer.' },
+    { icon: '🌡️', title: 'Lower Your Thermostat', text: 'Reducing heating by just 1°C can save up to 10% on your energy bill and emissions.' },
+    { icon: '☀️', title: 'Consider Solar Energy', text: 'Home solar panels can reduce your electricity emissions by 80–100%.' },
+  ],
+  shopping: [
+    { icon: '♻️', title: 'Buy Second-Hand', text: 'Purchasing pre-owned clothing or electronics avoids the manufacturing emissions entirely.' },
+    { icon: '🔧', title: 'Repair Before Replacing', text: 'Repairing an item has a fraction of the carbon cost of buying new.' },
+  ],
+  waste: [
+    { icon: '🗑️', title: 'Compost Food Waste', text: 'Composting organic waste reduces methane emissions from landfill by up to 50%.' },
+    { icon: '♻️', title: 'Improve Recycling Habits', text: 'Properly recycling paper, glass, and metal can reduce waste emissions significantly.' },
+  ],
+};
+
+const CAT_COLORS = {
+  transport: '#60b4ff',
+  food: '#f5a742',
+  energy: '#c084f5',
+  shopping: '#f56070',
+  waste: '#a0a0a0',
+};
+
+const CAT_EMOJI = {
+  transport: '🚗',
+  food: '🍖',
+  energy: '⚡',
+  shopping: '🛍️',
+  waste: '🗑️',
+};
+
+let state = {
+  user: null,
+  token: null,
+  activities: [],
+  summary: null,
+  currentFilter: 'all',
+  historyFilter: 'all',
+  presetFilter: 'all',
+  charts: {},
+};
+
+// ═══════════════════════════════════════════
+//  LOCALSTORAGE PERSISTENCE
+// ═══════════════════════════════════════════
+function saveToStorage() {
+  localStorage.setItem('ecotrace_user', JSON.stringify(state.user));
+  localStorage.setItem('ecotrace_token', state.token || '');
+  localStorage.setItem('ecotrace_activities', JSON.stringify(state.activities));
+}
+
+function loadFromStorage() {
+  try {
+    const u = localStorage.getItem('ecotrace_user');
+    const t = localStorage.getItem('ecotrace_token');
+    const a = localStorage.getItem('ecotrace_activities');
+    if (u) state.user = JSON.parse(u);
+    if (t) state.token = t;
+    if (a) state.activities = JSON.parse(a);
+  } catch (e) { console.error(e); }
+}
+
+// ═══════════════════════════════════════════
+//  AUTH
+// ═══════════════════════════════════════════
+function switchTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach((el, i) => {
+    el.classList.toggle('active', (i === 0 && tab === 'login') || (i === 1 && tab === 'register'));
+  });
+  document.getElementById('login-form').style.display = tab === 'login' ? 'block' : 'none';
+  document.getElementById('register-form').style.display = tab === 'register' ? 'block' : 'none';
+}
+
+async function handleLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+  document.getElementById('login-error').textContent = '';
+
+  if (!email || !password) {
+    document.getElementById('login-error').textContent = 'Please fill in all fields.';
+    return;
+  }
+
+  // Try API first, fallback to localStorage
+  try {
+    const res = await fetch(`${API_BASE}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      state.user = data;
+      state.token = data.token;
+      saveToStorage();
+      initApp();
+      return;
+    }
+  } catch (e) { /* offline - use local */ }
+
+  // Local fallback
+  const users = JSON.parse(localStorage.getItem('ecotrace_users') || '{}');
+  if (users[email] && users[email].password === password) {
+    state.user = users[email].profile;
+    state.token = 'local';
+    state.activities = JSON.parse(localStorage.getItem(`acts_${email}`) || '[]');
+    saveToStorage();
+    initApp();
+  } else {
+    document.getElementById('login-error').textContent = 'Invalid email or password.';
+  }
+}
+
+async function handleRegister() {
+  const username = document.getElementById('reg-username').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const password = document.getElementById('reg-password').value;
+  document.getElementById('register-error').textContent = '';
+
+  if (!username || !email || !password) {
+    document.getElementById('register-error').textContent = 'Please fill in all fields.';
+    return;
+  }
+  if (password.length < 6) {
+    document.getElementById('register-error').textContent = 'Password must be at least 6 characters.';
+    return;
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, email, password }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      state.user = data;
+      state.token = data.token;
+      saveToStorage();
+      initApp();
+      return;
+    }
+    const err = await res.json();
+    document.getElementById('register-error').textContent = err.message || 'Registration failed.';
+    return;
+  } catch (e) { /* offline */ }
+
+  // Local fallback
+  const users = JSON.parse(localStorage.getItem('ecotrace_users') || '{}');
+  if (users[email]) {
+    document.getElementById('register-error').textContent = 'Email already registered.';
+    return;
+  }
+  const profile = { _id: Date.now().toString(), username, email, weeklyGoal: 50, streak: 0 };
+  users[email] = { password, profile };
+  localStorage.setItem('ecotrace_users', JSON.stringify(users));
+  state.user = profile;
+  state.token = 'local';
+  state.activities = [];
+  saveToStorage();
+  initApp();
+}
+
+function logout() {
+  state = { user: null, token: null, activities: [], summary: null, currentFilter: 'all', historyFilter: 'all', presetFilter: 'all', charts: {} };
+  localStorage.removeItem('ecotrace_user');
+  localStorage.removeItem('ecotrace_token');
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('auth-screen').style.display = 'flex';
+}
+
+// ═══════════════════════════════════════════
+//  APP INIT
+// ═══════════════════════════════════════════
+function initApp() {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+
+  // Update sidebar user info
+  const u = state.user;
+  document.getElementById('sidebar-name').textContent = u.username || 'User';
+  document.getElementById('sidebar-email').textContent = u.email || '';
+  document.getElementById('sidebar-avatar').textContent = (u.username || 'U')[0].toUpperCase();
+
+  renderPresets();
+  loadAndRender();
+}
+
+async function loadAndRender() {
+  if (state.token && state.token !== 'local') {
+    try {
+      const [actRes, sumRes] = await Promise.all([
+        fetch(`${API_BASE}/activities?limit=200`, { headers: { Authorization: `Bearer ${state.token}` } }),
+        fetch(`${API_BASE}/activities/summary`, { headers: { Authorization: `Bearer ${state.token}` } }),
+      ]);
+      if (actRes.ok) state.activities = await actRes.json();
+      if (sumRes.ok) state.summary = await sumRes.json();
+    } catch (e) { console.log('Offline, using local data'); }
+  }
+
+  computeSummary();
+  renderDashboard();
+  renderTodayLog();
+  renderHistoryList();
+  renderInsights();
+  updateRunningTotal();
+}
+
+// Compute summary from local activities when offline
+function computeSummary() {
+  if (state.summary) return; // already loaded from API
+
+  const now = new Date();
+  const weekStart = new Date(now); weekStart.setDate(now.getDate() - 7); weekStart.setHours(0,0,0,0);
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
+  const weekly = state.activities.filter(a => new Date(a.loggedAt) >= weekStart);
+  const monthly = state.activities.filter(a => new Date(a.loggedAt) >= monthStart);
+
+  const byCategory = {};
+  weekly.forEach(a => {
+    byCategory[a.category] = (byCategory[a.category] || 0) + (a.co2Amount * (a.quantity || 1));
+  });
+
+  const dailyMap = {};
+  weekly.forEach(a => {
+    const d = new Date(a.loggedAt).toISOString().split('T')[0];
+    dailyMap[d] = (dailyMap[d] || 0) + (a.co2Amount * (a.quantity || 1));
+  });
+
+  state.summary = {
+    weeklyTotal: Math.round(Object.values(byCategory).reduce((s, v) => s + v, 0) * 10) / 10,
+    weeklyBreakdown: Object.entries(byCategory).map(([_id, total]) => ({ _id, total: Math.round(total * 10) / 10 })).sort((a, b) => b.total - a.total),
+    monthlyTotal: Math.round(monthly.reduce((s, a) => s + a.co2Amount * (a.quantity || 1), 0) * 10) / 10,
+    allTimeTotal: Math.round(state.activities.reduce((s, a) => s + a.co2Amount * (a.quantity || 1), 0) * 10) / 10,
+    dailyBreakdown: Object.entries(dailyMap).map(([_id, total]) => ({ _id, total })).sort((a, b) => a._id.localeCompare(b._id)),
+    communityAverage: null,
+    weeklyGoal: state.user?.weeklyGoal || 50,
+    streak: state.user?.streak || 0,
+    goalProgress: 0,
+  };
+  const goal = state.summary.weeklyGoal;
+  state.summary.goalProgress = goal ? Math.min(100, Math.round((state.summary.weeklyTotal / goal) * 100)) : 0;
+}
+
+// ═══════════════════════════════════════════
+//  DASHBOARD
+// ═══════════════════════════════════════════
+function renderDashboard() {
+  const s = state.summary;
+  if (!s) return;
+
+  document.getElementById('dash-weekly').textContent = s.weeklyTotal;
+  document.getElementById('dash-monthly').textContent = s.monthlyTotal;
+  document.getElementById('dash-alltime').textContent = s.allTimeTotal;
+  document.getElementById('dash-streak').textContent = s.streak;
+
+  // Goal progress
+  const pct = s.goalProgress;
+  const bar = document.getElementById('dash-goal-bar');
+  bar.style.width = Math.min(pct, 100) + '%';
+  bar.style.background = pct > 90 ? 'var(--danger)' : pct > 60 ? 'var(--warn)' : 'var(--accent)';
+  document.getElementById('dash-goal-label').textContent = `${s.weeklyTotal} / ${s.weeklyGoal} kg`;
+  document.getElementById('dash-goal-label').className = 'stat-badge ' + (pct > 90 ? 'badge-danger' : pct > 60 ? 'badge-warn' : 'badge-green');
+  document.getElementById('dash-goal-tip').textContent = pct >= 100
+    ? '⚠️ You have exceeded your weekly goal. Consider reducing high-emission activities.'
+    : pct > 60
+    ? `⚡ You are at ${pct}% of your weekly goal. Keep monitoring your activities.`
+    : `✅ Great progress! You are at ${pct}% of your weekly goal.`;
+
+  renderDailyChart(s.dailyBreakdown);
+  renderCategoryChart(s.weeklyBreakdown);
+  renderCommunityComparison(s);
+  renderTopEmitters(s.weeklyBreakdown);
+}
+
+function renderDailyChart(dailyData) {
+  const ctx = document.getElementById('chart-daily').getContext('2d');
+  if (state.charts.daily) state.charts.daily.destroy();
+
+  // Build last 7 days
+  const labels = [], values = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const key = d.toISOString().split('T')[0];
+    labels.push(d.toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric' }));
+    const found = dailyData.find(x => x._id === key);
+    values.push(found ? found.total : 0);
+  }
+
+  state.charts.daily = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{ data: values, backgroundColor: 'rgba(93,222,118,0.6)', borderColor: '#5dde76', borderWidth: 1, borderRadius: 6 }],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#6b8f6b', font: { size: 11 } }, grid: { color: 'rgba(255,255,255,.04)' } },
+        y: { ticks: { color: '#6b8f6b', font: { size: 11 } }, grid: { color: 'rgba(255,255,255,.06)' } },
+      },
+    },
+  });
+}
+
+function renderCategoryChart(breakdown) {
+  const ctx = document.getElementById('chart-category').getContext('2d');
+  if (state.charts.category) state.charts.category.destroy();
+
+  if (!breakdown.length) {
+    state.charts.category = null;
+    return;
+  }
+
+  state.charts.category = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: breakdown.map(b => b._id.charAt(0).toUpperCase() + b._id.slice(1)),
+      datasets: [{
+        data: breakdown.map(b => b.total),
+        backgroundColor: breakdown.map(b => CAT_COLORS[b._id] || '#888'),
+        borderColor: '#111711', borderWidth: 3,
+      }],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'right', labels: { color: '#e8f5e9', font: { size: 11 }, padding: 12, boxWidth: 12 } },
+      },
+    },
+  });
+}
+
+function renderCommunityComparison(s) {
+  const you = s.weeklyTotal;
+  const avg = s.communityAverage;
+
+  document.getElementById('cmp-you-val').textContent = you + ' kg';
+  document.getElementById('cmp-avg-val').textContent = avg !== null ? avg + ' kg' : 'N/A';
+
+  if (avg !== null) {
+    const max = Math.max(you, avg, 1);
+    document.getElementById('cmp-you').style.width = (you / max * 100) + '%';
+    document.getElementById('cmp-avg').style.width = (avg / max * 100) + '%';
+    document.getElementById('cmp-you').style.background = you < avg ? 'var(--accent)' : 'var(--danger)';
+  } else {
+    document.getElementById('cmp-you').style.width = '60%';
+    document.getElementById('cmp-avg').style.width = '0%';
+  }
+}
+
+function renderTopEmitters(breakdown) {
+  const el = document.getElementById('top-emitters');
+  if (!breakdown.length) {
+    el.innerHTML = '<div class="empty-state"><div class="emoji">🌱</div><p>No activities this week yet.</p></div>';
+    return;
+  }
+  el.innerHTML = breakdown.slice(0, 5).map(b => `
+    <div class="activity-item">
+      <div class="cat-dot bg-${b._id}"></div>
+      <div class="activity-info">
+        <div class="activity-name">${CAT_EMOJI[b._id] || ''} ${b._id.charAt(0).toUpperCase() + b._id.slice(1)}</div>
+        <div class="activity-meta">Highest emission category</div>
+      </div>
+      <div class="activity-co2 col-${b._id}">${b.total} kg CO₂</div>
+    </div>
+  `).join('');
+}
+
+// ═══════════════════════════════════════════
+//  ACTIVITY LOGGING
+// ═══════════════════════════════════════════
+function renderPresets() {
+  const container = document.getElementById('presets-container');
+  const filtered = state.presetFilter === 'all' ? PRESETS : PRESETS.filter(p => p.category === state.presetFilter);
+  container.innerHTML = filtered.map(p => `
+    <div class="preset-chip cat-${p.category}" onclick="fillPreset('${p.name}','${p.category}',${p.co2})">
+      ${CAT_EMOJI[p.category]} ${p.name} <span style="color:var(--muted);font-size:11px">${p.co2}kg</span>
+    </div>
+  `).join('');
+}
+
+function filterPresets(cat, btn) {
+  state.presetFilter = cat;
+  document.querySelectorAll('#preset-filters .filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderPresets();
+}
+
+function fillPreset(name, category, co2) {
+  document.getElementById('act-name').value = name;
+  document.getElementById('act-category').value = category;
+  document.getElementById('act-co2').value = co2;
+  document.getElementById('act-qty').value = 1;
+}
+
+async function logActivity() {
+  const name = document.getElementById('act-name').value.trim();
+  const category = document.getElementById('act-category').value;
+  const co2Amount = parseFloat(document.getElementById('act-co2').value);
+  const quantity = parseFloat(document.getElementById('act-qty').value) || 1;
+  const notes = document.getElementById('act-notes').value.trim();
+  const errEl = document.getElementById('log-error');
+  errEl.textContent = '';
+
+  if (!name) { errEl.textContent = 'Please enter an activity name.'; return; }
+  if (isNaN(co2Amount) || co2Amount < 0) { errEl.textContent = 'Please enter a valid CO₂ amount.'; return; }
+
+  const activity = { name, category, co2Amount, quantity, notes, loggedAt: new Date().toISOString() };
+
+  if (state.token && state.token !== 'local') {
+    try {
+      const res = await fetch(`${API_BASE}/activities`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
+        body: JSON.stringify(activity),
+      });
+      if (res.ok) {
+        const saved = await res.json();
+        state.activities.unshift(saved);
+      }
+    } catch (e) { state.activities.unshift({ ...activity, _id: Date.now().toString() }); }
+  } else {
+    state.activities.unshift({ ...activity, _id: Date.now().toString() });
+    // Update streak locally
+    if (!state.user.lastLogDate) {
+      state.user.streak = 1;
+    } else {
+      const last = new Date(state.user.lastLogDate);
+      const today = new Date(); today.setHours(0,0,0,0);
+      last.setHours(0,0,0,0);
+      const diff = Math.round((today - last) / 86400000);
+      if (diff === 1) state.user.streak = (state.user.streak || 0) + 1;
+      else if (diff > 1) state.user.streak = 1;
+    }
+    state.user.lastLogDate = new Date().toISOString();
+  }
+
+  saveToStorage();
+  state.summary = null;
+  computeSummary();
+  showToast(`✅ Logged: ${name} — ${(co2Amount * quantity).toFixed(2)} kg CO₂`);
+
+  // Reset form
+  document.getElementById('act-name').value = '';
+  document.getElementById('act-co2').value = '';
+  document.getElementById('act-qty').value = 1;
+  document.getElementById('act-notes').value = '';
+
+  updateRunningTotal();
+  renderTodayLog();
+  renderDashboard();
+  renderHistoryList();
+  renderInsights();
+}
+
+function updateRunningTotal() {
+  const today = new Date().toISOString().split('T')[0];
+  const todayTotal = state.activities
+    .filter(a => a.loggedAt && a.loggedAt.startsWith(today))
+    .reduce((s, a) => s + a.co2Amount * (a.quantity || 1), 0);
+  document.getElementById('running-total').textContent = todayTotal.toFixed(1) + ' kg CO₂';
+}
+
+function renderTodayLog() {
+  const today = new Date().toISOString().split('T')[0];
+  const todayActs = state.activities.filter(a => a.loggedAt && a.loggedAt.startsWith(today));
+  const el = document.getElementById('today-activities');
+  document.getElementById('today-count').textContent = `${todayActs.length} activit${todayActs.length === 1 ? 'y' : 'ies'}`;
+
+  if (!todayActs.length) {
+    el.innerHTML = '<div class="empty-state"><div class="emoji">📝</div><p>No activities logged today. Start above!</p></div>';
+    return;
+  }
+  el.innerHTML = todayActs.map(a => activityItemHTML(a)).join('');
+}
+
+function activityItemHTML(a) {
+  const total = (a.co2Amount * (a.quantity || 1)).toFixed(2);
+  const time = new Date(a.loggedAt).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' });
+  return `
+    <div class="activity-item">
+      <div class="cat-dot bg-${a.category}"></div>
+      <div class="activity-info">
+        <div class="activity-name">${CAT_EMOJI[a.category] || ''} ${a.name}</div>
+        <div class="activity-meta">${a.category} · ${a.quantity || 1}× · ${time}</div>
+      </div>
+      <div class="activity-co2 col-${a.category}">${total} kg</div>
+      <button class="delete-btn" onclick="deleteActivity('${a._id}')">🗑</button>
+    </div>
+  `;
+}
+
+async function deleteActivity(id) {
+  if (state.token && state.token !== 'local') {
+    try {
+      await fetch(`${API_BASE}/activities/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${state.token}` },
+      });
+    } catch (e) {}
+  }
+  state.activities = state.activities.filter(a => a._id !== id);
+  saveToStorage();
+  state.summary = null;
+  computeSummary();
+  renderTodayLog();
+  renderHistoryList();
+  renderDashboard();
+  renderInsights();
+  updateRunningTotal();
+  showToast('🗑️ Activity removed');
+}
+
+// ═══════════════════════════════════════════
+//  HISTORY
+// ═══════════════════════════════════════════
+function filterHistory(cat, btn) {
+  state.historyFilter = cat;
+  document.querySelectorAll('#history-filters .filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderHistoryList();
+}
+
+function renderHistoryList() {
+  const filtered = state.historyFilter === 'all'
+    ? state.activities
+    : state.activities.filter(a => a.category === state.historyFilter);
+  const el = document.getElementById('history-list');
+
+  if (!filtered.length) {
+    el.innerHTML = '<div class="empty-state"><div class="emoji">📋</div><p>No activities found.</p></div>';
+    return;
+  }
+
+  // Group by date
+  const groups = {};
+  filtered.forEach(a => {
+    const d = new Date(a.loggedAt).toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' });
+    if (!groups[d]) groups[d] = [];
+    groups[d].push(a);
+  });
+
+  el.innerHTML = Object.entries(groups).map(([date, acts]) => `
+    <div style="margin-bottom:4px">
+      <div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;padding:4px 0 8px;border-bottom:1px solid var(--border);margin-bottom:8px">${date}</div>
+      ${acts.map(a => activityItemHTML(a)).join('')}
+    </div>
+  `).join('');
+}
+
+// ═══════════════════════════════════════════
+//  INSIGHTS
+// ═══════════════════════════════════════════
+function renderInsights() {
+  const s = state.summary;
+  if (!s) return;
+
+  // Set goal input
+  if (state.user?.weeklyGoal) {
+    document.getElementById('goal-input').value = state.user.weeklyGoal;
+  }
+
+  // Category breakdown
+  const catEl = document.getElementById('insights-categories');
+  if (!s.weeklyBreakdown.length) {
+    catEl.innerHTML = '<div class="empty-state"><div class="emoji">🌱</div><p>Log activities to see your breakdown.</p></div>';
+  } else {
+    const maxVal = s.weeklyBreakdown[0].total;
+    catEl.innerHTML = s.weeklyBreakdown.map(b => `
+      <div style="margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+          <span style="font-size:13px;font-weight:500">${CAT_EMOJI[b._id]} ${b._id.charAt(0).toUpperCase() + b._id.slice(1)}</span>
+          <span class="col-${b._id}" style="font-family:'Syne',sans-serif;font-weight:700;font-size:13px">${b.total} kg CO₂</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill bg-${b._id}" style="width:${(b.total/maxVal*100).toFixed(0)}%"></div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // Personalised tips
+  const tipsEl = document.getElementById('insights-tips');
+  const topCats = s.weeklyBreakdown.slice(0, 3).map(b => b._id);
+  if (!topCats.length) topCats.push('transport', 'food', 'energy');
+
+  const selectedTips = [];
+  topCats.forEach(cat => {
+    if (TIPS[cat]) selectedTips.push(...TIPS[cat].slice(0, 1));
+  });
+  // Add a random extra tip
+  const allTips = Object.values(TIPS).flat();
+  const extra = allTips.find(t => !selectedTips.includes(t));
+  if (extra) selectedTips.push(extra);
+
+  tipsEl.innerHTML = selectedTips.map(t => `
+    <div class="tip-card">
+      <div class="tip-icon">${t.icon}</div>
+      <div>
+        <div class="tip-title">${t.title}</div>
+        <div class="tip-text">${t.text}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function saveGoal() {
+  const val = parseInt(document.getElementById('goal-input').value);
+  if (!val || val < 1) { showToast('⚠️ Please enter a valid goal.'); return; }
+
+  state.user.weeklyGoal = val;
+
+  if (state.token && state.token !== 'local') {
+    try {
+      await fetch(`${API_BASE}/auth/goal`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
+        body: JSON.stringify({ weeklyGoal: val }),
+      });
+    } catch (e) {}
+  }
+
+  saveToStorage();
+  if (state.summary) state.summary.weeklyGoal = val;
+  renderDashboard();
+  showToast(`✅ Weekly goal set to ${val} kg CO₂`);
+}
+
+// ═══════════════════════════════════════════
+//  NAVIGATION
+// ═══════════════════════════════════════════
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if (n.textContent.trim().toLowerCase().includes(name === 'log' ? 'log' : name)) {
+      n.classList.add('active');
+    }
+  });
+}
+
+// ═══════════════════════════════════════════
+//  TOAST
+// ═══════════════════════════════════════════
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ═══════════════════════════════════════════
+//  BOOT
+// ═══════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', () => {
+  loadFromStorage();
+  if (state.user && state.token) {
+    initApp();
+  }
+});
+</script>
+</body>
+</html>
